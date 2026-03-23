@@ -90,11 +90,28 @@ def build_list_embed(tasks: list, guild_name: str) -> discord.Embed:
     embed.set_footer(text="Use /todo help to see all commands")
     return embed
 
+# ── Role Check ───────────────────────────────────────────────────────────────
+MOD_ROLE_NAME = "Mod"
+
+def has_mod_role(interaction: discord.Interaction) -> bool:
+    role_names = [r.name for r in interaction.user.roles]
+    return MOD_ROLE_NAME in role_names
+
+async def check_mod(interaction: discord.Interaction) -> bool:
+    if not has_mod_role(interaction):
+        await interaction.response.send_message(
+            f"❌ You need the **{MOD_ROLE_NAME}** role to use this command.",
+            ephemeral=True
+        )
+        return False
+    return True
+
 # ── Commands ──────────────────────────────────────────────────────────────────
 todo = app_commands.Group(name="todo", description="Manage the server to-do list")
 
 @todo.command(name="list", description="Show all tasks")
 async def todo_list(interaction: discord.Interaction):
+    if not await check_mod(interaction): return
     tasks = get_guild_tasks(interaction.guild_id)
     embed = build_list_embed(tasks, interaction.guild.name)
     await interaction.response.send_message(embed=embed)
@@ -117,6 +134,7 @@ async def todo_add(
     priority: app_commands.Choice[str] = None,
     tags: str = ""
 ):
+    if not await check_mod(interaction): return
     tasks = get_guild_tasks(interaction.guild_id)
     pri = priority.value if priority else "medium"
     tag_list = [t.strip() for t in tags.split(",") if t.strip()] if tags else []
@@ -151,6 +169,7 @@ async def todo_add(
     title="Subtask title"
 )
 async def todo_subtask(interaction: discord.Interaction, parent_id: int, title: str):
+    if not await check_mod(interaction): return
     tasks = get_guild_tasks(interaction.guild_id)
     parent = find_task(tasks, parent_id)
 
@@ -183,6 +202,7 @@ async def todo_subtask(interaction: discord.Interaction, parent_id: int, title: 
 @todo.command(name="done", description="Mark a task (or subtask) as completed")
 @app_commands.describe(task_id="ID of the task to mark as done")
 async def todo_done(interaction: discord.Interaction, task_id: int):
+    if not await check_mod(interaction): return
     tasks = get_guild_tasks(interaction.guild_id)
 
     # Search root tasks and subtasks
@@ -222,6 +242,7 @@ async def todo_done(interaction: discord.Interaction, task_id: int):
 @todo.command(name="remove", description="Remove a task or subtask permanently")
 @app_commands.describe(task_id="ID of the task to remove")
 async def todo_remove(interaction: discord.Interaction, task_id: int):
+    if not await check_mod(interaction): return
     tasks = get_guild_tasks(interaction.guild_id)
 
     # Try root task
@@ -275,6 +296,7 @@ async def todo_edit(
     priority: app_commands.Choice[str] = None,
     tags: str = None
 ):
+    if not await check_mod(interaction): return
     tasks = get_guild_tasks(interaction.guild_id)
     target = find_task(tasks, task_id)
     if not target:
